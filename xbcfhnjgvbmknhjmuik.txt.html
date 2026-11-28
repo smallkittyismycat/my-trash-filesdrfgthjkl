@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Survive the Night</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #000; overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            user-select: none;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// --- GAME STATE ---
+let gameState = "MENU"; 
+let time = 12; 
+let timeTicks = 0;
+let energy = 100;
+let leftDoor = false; let rightDoor = false;
+let leftLight = false; let rightLight = false;
+let currentCam = "CAM1";
+let animatronicPos = "STAGE"; 
+let animatronicTimer = 0;
+let staticFrame = 0;
+
+let mouseX = 0; let mouseY = 0;
+
+window.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+});
+
+window.addEventListener('click', (e) => {
+    const x = e.clientX;
+    const y = e.clientY;
+    const w = canvas.width;
+    const h = canvas.height;
+
+    if (gameState === "MENU") {
+        if (x > w/2 - 150 && x < w/2 + 150 && y > h/2 + 50 && y < h/2 + 110) {
+            gameState = "OFFICE";
+            time = 12; timeTicks = 0; energy = 100;
+            leftDoor = false; rightDoor = false; leftLight = false; rightLight = false;
+            animatronicPos = "STAGE";
+        }
+        return;
+    }
+
+    if (gameState === "GAMEOVER" || gameState === "WIN") {
+        if (x > w/2 - 150 && x < w/2 + 150 && y > h/2 + 50 && y < h/2 + 110) {
+            gameState = "MENU";
+        }
+        return;
+    }
+
+    if (gameState === "OFFICE") {
+        if (x > 30 && x < 80 && y > h/2 - 60 && y < h/2 - 10) leftDoor = !leftDoor;
+        if (x > 30 && x < 80 && y > h/2 + 10 && y < h/2 + 60) leftLight = !leftLight;
+        if (x > w - 80 && x < w - 30 && y > h/2 - 60 && y < h/2 - 10) rightDoor = !rightDoor;
+        if (x > w - 80 && x < w - 30 && y > h/2 + 10 && y < h/2 + 60) rightLight = !rightLight;
+        if (y > h - 80) gameState = "CAMERAS";
+    } 
+    else if (gameState === "CAMERAS") {
+        if (y > h - 80) { gameState = "OFFICE"; return; }
+        let gridX = w - 250; let gridY = h - 250;
+        if (x > gridX && x < gridX + 100 && y > gridY && y < gridY + 60) currentCam = "CAM1";
+        if (x > gridX + 120 && x < gridX + 220 && y > gridY && y < gridY + 60) currentCam = "CAM2";
+    }
+});
+
+function drawGlitchRobot(x, y, scale) {
+    ctx.save();
+    ctx.fillStyle = "#8B0000"; 
+    ctx.fillRect(x - 40*scale, y - 90*scale, 80*scale, 70*scale);
+    ctx.fillStyle = "#A52A2A";
+    ctx.fillRect(x - 25*scale, y - 50*scale, 50*scale, 25*scale);
+    ctx.fillStyle = "#ff0000"; 
+    ctx.fillRect(x - 20*scale, y - 75*scale, 12*scale, 12*scale);
+    ctx.fillRect(x + 8*scale, y - 75*scale, 12*scale, 12*scale);
+    ctx.fillStyle = "#111";
+    ctx.fillRect(x - 20*scale, y - 125*scale, 40*scale, 35*scale);
+    ctx.fillRect(x - 30*scale, y - 100*scale, 60*scale, 10*scale);
+    ctx.restore();
+}
+
+function updateAndRender() {
+    // FORCED RESIZE: Fixes the Chromebook black screen glitch instantly
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    
+    const w = canvas.width;
+    const h = canvas.height;
+    staticFrame++;
+
+    if (gameState === "OFFICE" || gameState === "CAMERAS") {
+        timeTicks++;
+        if (timeTicks % 1500 === 0) {
+            if (time === 12) time = 1;
+            else time++;
+            if (time === 6) gameState = "WIN";
+        }
+
+        let drain = 0.01;
+        if (leftDoor) drain += 0.04; if (rightDoor) drain += 0.04;
+        if (leftLight) drain += 0.02; if (rightLight) drain += 0.02;
+        if (gameState === "CAMERAS") drain += 0.03;
+        energy = Math.max(0, energy - drain);
+
+        if (energy <= 0) {
+            leftDoor = false; rightDoor = false; leftLight = false; rightLight = false;
+            if(gameState === "CAMERAS") gameState = "OFFICE";
+        }
+
+        animatronicTimer++;
+        if (animatronicTimer > 350) {
+            animatronicTimer = 0;
+            if (animatronicPos === "STAGE") animatronicPos = "HALLWAY";
+            else if (animatronicPos === "HALLWAY") animatronicPos = (Math.random() > 0.5) ? "DOOR" : "WINDOW";
+            else if (animatronicPos === "WINDOW") animatronicPos = "HALLWAY";
+            else if (animatronicPos === "DOOR") {
+                if (leftDoor) animatronicPos = "STAGE";
+                else gameState = "JUMPSCARE";
+            }
+        }
+    }
+
+    ctx.clearRect(0, 0, w, h);
+
+    if (gameState === "MENU") {
+        ctx.fillStyle = "#0a0a0a";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = "#bbb";
+        ctx.font = "bold 42px 'Courier New'";
+        ctx.textAlign = "center";
+        ctx.fillText("FIVE NIGHTS AT CODERS", w/2, h/2 - 80);
+
+        drawGlitchRobot(w/2, h/2 + 20, 0.8);
+
+        ctx.strokeStyle = "#555";
+        ctx.strokeRect(w/2 - 150, h/2 + 60, 300, 60);
+        ctx.fillStyle = "#333";
+        ctx.fillRect(w/2 - 148, h/2 + 62, 296, 56);
+        ctx.fillStyle = "#fff";
+        ctx.font = "20px 'Courier New'";
+        ctx.fillText("START GAME", w/2, h/2 + 96);
+    }
+
+    else if (gameState === "OFFICE") {
+        let pan = (mouseX / w) * 60 - 30;
+        ctx.fillStyle = "#15151c";
+        ctx.fillRect(-40 + pan, 0, w + 80, h);
+
+        ctx.fillStyle = "#09090b";
+        ctx.fillRect(100 + pan, 100, w/4, h - 200);
+        ctx.fillRect(w - w/4 - 100 + pan, 100, w/4, h - 200);
+
+        if (leftLight) {
+            ctx.fillStyle = "rgba(255, 255, 200, 0.2)";
+            ctx.fillRect(100 + pan, 100, w/4, h - 200);
+            if (animatronicPos === "DOOR") drawGlitchRobot(220 + pan, h/2 + 50, 1.2);
+        }
+        if (rightLight) {
+            ctx.fillStyle = "rgba(255, 255, 200, 0.2)";
+            ctx.fillRect(w - w/4 - 100 + pan, 100, w/4, h - 200);
+            if (animatronicPos === "WINDOW") drawGlitchRobot(w - 220 + pan, h/2 + 50, 1.2);
+        }
+
+        if (leftDoor) { ctx.fillStyle = "#333"; ctx.fillRect(100 + pan, 100, w/4, h - 200); }
+        if (rightDoor) { ctx.fillStyle = "#333"; ctx.fillRect(w - w/4 - 100 + pan, 100, w/4, h - 200); }
+
+        ctx.fillStyle = leftDoor ? "#ff0000" : "#550000"; ctx.fillRect(30, h/2 - 60, 50, 50);
+        ctx.fillStyle = leftLight ? "#ffffff" : "#aaaaaa"; ctx.fillRect(30, h/2 + 10, 50, 50);
+        ctx.fillStyle = rightDoor ? "#ff0000" : "#550000"; ctx.fillRect(w - 80, h/2 - 60, 50, 50);
+        ctx.fillStyle = rightLight ? "#ffffff" : "#aaaaaa"; ctx.fillRect(w - 80, h/2 + 10, 50, 50);
+
+        ctx.fillStyle = "#000"; ctx.fillRect(0, h - 100, w, 100);
+        ctx.fillStyle = "#fff"; ctx.font = "20px 'Courier New'"; ctx.textAlign = "left";
+        ctx.fillText(`TIME: ${time} AM  |  POWER: ${Math.floor(energy)}%`, 30, 40);
+
+        ctx.fillStyle = "rgba(0, 255, 0, 0.2)"; ctx.fillRect(w/2 - 150, h - 45, 300, 35);
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "14px 'Courier New'";
+        ctx.fillText("[ HOVER HERE FOR CAMERAS ]", w/2, h - 23);
+    }
+
+    else if (gameState === "CAMERAS") {
+        ctx.fillStyle = "#020202"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#111"; ctx.fillRect(50, 50, w - 350, h - 150);
+
+        if (currentCam === "CAM1") {
+            ctx.fillStyle = "#222"; ctx.fillRect(100, 100, w - 450, h - 250);
+            if (animatronicPos === "STAGE") drawGlitchRobot(w/2 - 150, h/2, 1.8);
+        } else if (currentCam === "CAM2") {
+            ctx.fillStyle = "#111"; ctx.fillRect(100, 100, w - 450, h - 250);
+            if (animatronicPos === "HALLWAY") drawGlitchRobot(w/2 - 150, h/2 + 40, 1.5);
+        }
+
+        let gridX = w - 250; let gridY = h - 250;
+        ctx.fillStyle = "#222"; ctx.fillRect(gridX, gridY, 100, 50);
+        ctx.fillStyle = "#fff"; ctx.font = "14px 'Courier New'"; ctx.textAlign = "center";
+        ctx.fillText("CAM 1", gridX + 50, gridY + 30);
+
+        ctx.fillStyle = "#222"; ctx.fillRect(gridX + 120, gridY, 100, 50);
+        ctx.fillStyle = "#fff"; ctx.fillText("CAM 2", gridX + 170, gridY + 30);
+
+        ctx.fillStyle = "#00ff00"; ctx.font = "20px 'Courier New'"; ctx.textAlign = "left";
+        ctx.fillText(`MONITORING: ${currentCam}`, 70, 90);
+
+        ctx.fillStyle = "rgba(255, 0, 0, 0.2)"; ctx.fillRect(w/2 - 150, h - 45, 300, 35);
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText("[ HOVER HERE FOR OFFICE ]", w/2, h - 23);
+    }
+
+    else if (gameState === "JUMPSCARE") {
+        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+        let shake = (Math.random() * 40) - 20;
+        drawGlitchRobot(w/2 + shake, h/2 + 100, 4.0);
+        if (animatronicTimer > 100) gameState = "GAMEOVER";
+    }
+
+    else if (gameState === "GAMEOVER") {
+        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#ff0000"; ctx.font = "bold 48px 'Courier New'"; ctx.textAlign = "center";
+        ctx.fillText("GAME OVER", w/2, h/2 - 20);
+    }
+
+    else if (gameState === "WIN") {
+        ctx.fillStyle = "#051a05"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#00ff00"; ctx.font = "bold 56px 'Courier New'"; ctx.textAlign = "center";
+        ctx.fillText("6 AM", w/2, h/2 - 20);
+    }
+
+    requestAnimationFrame(updateAndRender);
+}
+
+requestAnimationFrame(updateAndRender);
+</script>
+
+</body>
+</html>

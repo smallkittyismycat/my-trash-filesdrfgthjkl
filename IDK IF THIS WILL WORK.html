@@ -1,0 +1,21 @@
+<!-- Custom UI Control Overlay -->
+<div id="scary-ui-controls" style="position: fixed; bottom: 15px; left: 50%; transform: translateX(-50%); background: rgba(10,10,10,0.95); padding: 8px 18px; border-radius: 20px; display: flex; gap: 10px; z-index: 999999; border: 2px solid #ff0000; box-shadow: 0 0 15px rgba(255,0,0,0.5);">
+    <button onclick="location.reload();" style="background: #111; color: #ff3333; border: 1px solid #444; padding: 6px 14px; border-radius: 12px; cursor: pointer; font-size: 11px; font-weight: bold; font-family: monospace; text-transform: uppercase;">🔄 Restart</button>
+    <button id="custom-mute-btn" onclick="toggleScaryAudio();" style="background: #111; color: #ff3333; border: 1px solid #444; padding: 6px 14px; border-radius: 12px; cursor: pointer; font-size: 11px; font-weight: bold; font-family: monospace; text-transform: uppercase;"> Notice: Mute Available</button>
+</div>
+
+<script>
+    let isGameMuted = false;
+    function toggleScaryAudio() {
+        const btn = document.getElementById('custom-mute-btn');
+        const mediaElements = document.querySelectorAll("video, audio");
+        isGameMuted = !isGameMuted;
+        
+        // Mutes all sound players running inside the engine package
+        mediaElements.forEach(element => { element.muted = isGameMuted; });
+        btn.innerText = isGameMuted ? "🔊 Unmute" : "🔇 Mute Game";
+        btn.style.color = isGameMuted ? "#33ff33" : "#ff3333";
+    }
+    // Set baseline state on initialization
+    setTimeout(() => { document.getElementById('custom-mute-btn').innerText = "🔇 Mute Game"; }, 1000);
+</script>

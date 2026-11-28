@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Scary Game</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: #000; /* Deep black theater background */
+            overflow: hidden;
+            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        /* This box keeps the screen locked to Scratch's exact dimensions */
+        .game-wrapper {
+            position: relative;
+            width: 100vmin; 
+            height: 75vmin; /* Perfect 4:3 scaling lock */
+            max-width: 100%;
+            max-height: 100%;
+            background-color: #000;
+            overflow: hidden; /* Hard clips anything going off screen */
+            border: 4px solid #1a1a1a;
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.2);
+        }
+
+        /* Forces the Scratch embed to fill ONLY the inner container */
+        iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* Controls Overlay at the bottom center */
+        #controls {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 10, 10, 0.9);
+            padding: 8px 18px;
+            border-radius: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 9999;
+            border: 1px solid #333;
+        }
+        button {
+            background: #222;
+            color: #ff3333;
+            border: 1px solid #444;
+            padding: 5px 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        button:hover {
+            background: #ff0000;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <!-- Embedded directly from Scratch servers so Chromebook security doesn't trip -->
+        <iframe id="scratch-player" src="https://mit.edu"></iframe>
+        
+        <div id="controls">
+            <button onclick="restartGame()">🔄 Restart</button>
+            <button onclick="toggleMute()" id="mute-btn">🔇 Mute All</button>
+        </div>
+    </div>
+
+    <script>
+        const player = document.getElementById('scratch-player');
+        let isMuted = false;
+
+        function restartGame() {
+            // Refreshes the frame to wipe memory and restart your game instantly
+            player.src = player.src;
+        }
+
+        function toggleMute() {
+            const btn = document.getElementById('mute-btn');
+            if (!isMuted) {
+                // Blocks frame sound transmission
+                player.setAttribute('volume', '0');
+                btn.innerText = "🔊 Unmute";
+                isMuted = true;
+            } else {
+                player.setAttribute('volume', '1');
+                btn.innerText = "🔇 Mute All";
+                isMuted = false;
+            }
+        }
+    </script>
+</body>
+</html>

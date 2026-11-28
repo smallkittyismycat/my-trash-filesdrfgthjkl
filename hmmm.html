@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Responsive 16:9 Scratch Player & Uploader</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0d0d0d;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        /* Initial Setup Upload Screening */
+        .upload-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            text-align: center;
+            gap: 20px;
+            z-index: 20;
+        }
+
+        .file-label {
+            background: #4c1d95;
+            color: white;
+            padding: 14px 28px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .file-label:hover {
+            background: #5b21b6;
+        }
+
+        .file-label:active {
+            transform: scale(0.98);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* 16:9 Aspect Ratio Container (Hidden until file is loaded) */
+        .player-container {
+            display: none;
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 177.77vh; /* 16:9 (100 * 16/9) */
+            max-height: 56.25vw; /* 16:9 (100 * 9/16) */
+            box-shadow: 0 0 40px rgba(0,0,0,0.9);
+        }
+
+        iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* Floating Controls */
+        .control-bar {
+            display: none;
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            gap: 10px;
+            z-index: 30;
+        }
+
+        .control-btn {
+            background: rgba(20, 20, 20, 0.85);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            backdrop-filter: blur(8px);
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .control-btn:hover {
+            background: rgba(40, 40, 40, 0.95);
+            border-color: rgba(255, 255, 255, 0.35);
+        }
+
+        .control-btn:active {
+            transform: scale(0.96);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Upload Interface Overlay -->
+    <div class="upload-screen" id="uploadScreen">
+        <h2>16:9 Fullscreen Scratch Player</h2>
+        <p style="color: #a3a3a3; margin: 0 0 10px 0;">Select a local .sb3 project file to play</p>
+        <label class="file-label" for="fileInput">📁 Upload .sb3 Project</label>
+        <input type="file" id="fileInput" accept=".sb3">
+    </div>
+
+    <!-- Active In-Game Controls -->
+    <div class="control-bar" id="controlBar">
+        <button class="control-btn" onclick="restartProject()">🔄 Restart</button>
+        <button class="control-btn" id="muteBtn" onclick="toggleMute()">🔊 Mute</button>
+        <button class="control-btn" onclick="toggleFullscreen()">📺 Maximize Screen</button>
+        <button class="control-btn" style="background: rgba(150, 30, 30, 0.7);" onclick="exitProject()">❌ Exit</button>
+    </div>
+
+    <!-- Interactive Canvas Window -->
+    <div class="player-container" id="playerContainer">
+        <iframe 
+            id="scratchIframe"
+            allowtransparency="true" 
+            allowfullscreen="true" 
+            allow="geolocation; microphone; camera; gamepad">
+        </iframe>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const uploadScreen = document.getElementById('uploadScreen');
+        const controlBar = document.getElementById('controlBar');
+        const container = document.getElementById('playerContainer');
+        const iframe = document.getElementById('scratchIframe');
+        const muteBtn = document.getElementById('muteBtn');
+
+        let isMuted = false;
+        let baseEmbedUrl = ""; 
+
+        // Listen for files being added to the picker
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const fileDataUrl = event.target.result;
+                
+                // Base setup targeting the 16:9 stage layout (640x360) with no pixel distortion stretching
+                baseEmbedUrl = `https://turbowarp.org`;
+                
+                // Inject the raw project data directly into the frame engine target
+                iframe.src = baseEmbedUrl;
+
+                // Listen for frame setup ready message, then pass the file payload inside
+                iframe.onload = () => {
+                    iframe.contentWindow.postMessage({
+                        type: 'load-project',
+                        data: fileDataUrl
+                    }, '*');
+                };
+
+                // Transition UI Layout states seamlessly 
+                uploadScreen.style.display = 'none';
+                controlBar.style.display = 'flex';
+                container.style.display = 'block';
+            };
+            
+            // Read the binary file into memory safely
+            reader.readAsDataURL(file);
+        });
+
+        function restartProject() {
+            // Re-applies the base state sequence to cycle player states safely
+            let currentTargetUrl = baseEmbedUrl;
+            if (isMuted) currentTargetUrl += '&mute=true';
+            
+            iframe.src = '';
+            setTimeout(() => {
+                iframe.src = currentTargetUrl;
+                // Force input back in manually to trigger asset file re-evaluation updates
+                fileInput.dispatchEvent(new Event('change'));
+            }, 50);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            if (isMuted) {
+                if (!iframe.src.includes('&mute=true')) {
+                    iframe.src += '&mute=true';
+                }
+                muteBtn.textContent = '🔇 Unmute';
+            } else {
+                iframe.src = iframe.src.replace('&mute=true', '');
+                muteBtn.textContent = '🔊 Mute';
+            }
+            // Retrigger state update manually to re-initialize loaded file engine buffer assets
+            fileInput.dispatchEvent(new Event('change'));
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                container.requestFullscreen().catch(err => {
+                    alert(`Error maximizing window layout: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        function exitProject() {
+            // Exits fullscreen if active
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+            // Clear engine state caches completely
+            iframe.src = '';
+            fileInput.value = ''; 
+            
+            // Revert back layout states
+            uploadScreen.style.display = 'flex';
+            controlBar.style.display = 'none';
+            container.style.display = 'none';
+        }
+    </script>
+
+</body>
+</html>

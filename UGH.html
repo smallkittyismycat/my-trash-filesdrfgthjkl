@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ SB3 to HTML Matrix Converter v5 ⚡</title>
+    <style>
+        :root {
+            --bg-color: #0d0d0d;
+            --terminal-green: #00ff66;
+            --dim-green: #003311;
+            --text-color: #e0e0e0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            border: 2px solid var(--terminal-green);
+            box-shadow: 0 0 15px var(--dim-green);
+            background: #141414;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            color: var(--terminal-green);
+            text-align: center;
+            text-shadow: 0 0 5px var(--terminal-green);
+            margin-top: 0;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            color: var(--terminal-green);
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input[type="file"], input[type="number"], select {
+            width: 100%;
+            background: #000;
+            border: 1px solid var(--terminal-green);
+            color: var(--terminal-green);
+            padding: 10px;
+            font-family: inherit;
+            box-sizing: border-box;
+        }
+
+        input[type="number"]:focus, select:focus {
+            outline: none;
+            box-shadow: 0 0 8px var(--terminal-green);
+        }
+
+        .ratio-inputs {
+            display: flex;
+            gap: 10px;
+        }
+
+        .ratio-inputs input {
+            flex: 1;
+        }
+
+        button {
+            width: 100%;
+            background: var(--dim-green);
+            color: var(--terminal-green);
+            border: 2px solid var(--terminal-green);
+            padding: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+            text-transform: uppercase;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background: var(--terminal-green);
+            color: #000;
+            box-shadow: 0 0 15px var(--terminal-green);
+        }
+
+        #status {
+            margin-top: 15px;
+            text-align: center;
+            color: #ffcc00;
+            min-height: 20px;
+        }
+
+        .footer {
+            margin-top: 20px;
+            font-size: 12px;
+            color: #666;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>[ SB3_TO_HTML_COMPILER_V5 ]</h1>
+    
+    <div class="form-group">
+        <label for="sb3-file">SELECT SCRATCH FILE (.SB3):</label>
+        <input type="file" id="sb3-file" accept=".sb3">
+    </div>
+
+    <div class="form-group">
+        <label>ASPECT RATIO CONFIGURATION:</label>
+        <div class="ratio-inputs">
+            <div>
+                <span style="font-size:12px; color:var(--terminal-green)">WIDTH</span>
+                <input type="number" id="ratio-w" value="8" min="1">
+            </div>
+            <div>
+                <span style="font-size:12px; color:var(--terminal-green)">HEIGHT</span>
+                <input type="number" id="ratio-h" value="6" min="1">
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="scaling-method">STRETCH / FIT MODE (UPON RATIO INCREASE):</label>
+        <select id="scaling-method">
+            <option value="least-distortion">LEAST DISTORTION (UNIFORM FIT + BOXING)</option>
+            <option value="stretch-fill">FORCE STRETCH TO FIT</option>
+        </select>
+    </div>
+
+    <button id="compile-btn">Compile to HTML</button>
+
+    <div id="status">READY FOR MATRIX TRANSFORMATION...</div>
+</div>
+
+<div class="footer">
+    V5 STABLE BUILD // LOADING SCREENS & EVENT HOOKS OPERATIONAL
+</div>
+<script>
+document.getElementById('compile-btn').addEventListener('click', () => {
+    const fileInput = document.getElementById('sb3-file');
+    const ratioW = parseFloat(document.getElementById('ratio-w').value) || 8;
+    const ratioH = parseFloat(document.getElementById('ratio-h').value) || 6;
+    const scaleMode = document.getElementById('scaling-method').value;
+    const status = document.getElementById('status');
+
+    if (!fileInput.files.length) {
+        status.textContent = "ERROR: NO .SB3 FILE SELECTED.";
+        status.style.color = "#ff3333";
+        return;
+    }
+
+    status.textContent = "COMPILING ARCHIVE... PACKING DEPENDENCIES.";
+    status.style.color = "#ffcc00";
+
+    // Targeted single index index item correctly to handle names safely
+    const file = fileInput.files[0];
+    const fileNameClean = file.name.replace('.sb3', '');
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+        const arrayBuffer = e.target.result;
+        const base64Sb3 = btoa(new Uint8Array(arrayBuffer).reduce((data, byte) => data + String.fromCharCode(byte), ''));
+
+        const htmlTemplate = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>${fileNameClean}</title>
+    <style>
+        body {
+            background: #000000;
+            margin: 0;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        
+        #stage-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 100vw;
+            max-height: 100vh;
+            aspect-ratio: ${ratioW} / ${ratioH};
+            overflow: hidden;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #scaffolding-canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            ${scaleMode === 'least-distortion' ? 'object-fit: contain;' : 'object-fit: fill;'}
+            image-rendering: pixelated;
+        }
+
+        .controls-overlay {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            gap: 8px;
+            z-index: 1000;
+        }
+
+        .btn {
+            background: rgba(0, 255, 102, 0.2);
+            color: #00ff66;
+            border: 2px solid #00ff66;
+            padding: 8px 14px;
+            font-size: 12px;
+            font-weight: bold;
+            font-family: inherit;
+            cursor: pointer;
+            text-transform: uppercase;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: #00ff66;
+            color: #000;
+            box-shadow: 0 0 10px #00ff66;
+        }
+
+        /* Loading & Start Screen Overlay */
+        #loading-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0d0d0d;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            border: 2px solid #00ff66;
+            box-sizing: border-box;
+            color: #00ff66;
+        }
+
+        .progress-bar-container {
+            width: 60%;
+            border: 2px solid #00ff66;
+            height: 20px;
+            margin-top: 15px;
+            background: #000;
+            position: relative;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: #00ff66;
+            transition: width 0.1s ease;
+        }
+
+        #start-btn {
+            background: #003311;
+            color: #00ff66;
+            border: 3px solid #00ff66;
+            padding: 15px 35px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            display: none; /* Hidden until loaded */
+            text-transform: uppercase;
+            font-family: inherit;
+        }
+
+        #start-btn:hover {
+            background: #00ff66;
+            color: #000;
+            box-shadow: 0 0 20px #00ff66;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="stage-container">
+        <div id="loading-screen">
+            <div id="loading-text">LOADING CORE ENGINE: 0%</div>
+            <div class="progress-bar-container" id="bar-wrapper">
+                <div class="progress-bar-fill" id="bar-fill"></div>
+            </div>
+            <button id="start-btn">▶ CLICK TO START PROJECT</button>
+        </div>
+
+        <div class="controls-overlay">
+            <button class="btn" id="flag-btn">🟢 Green Flag</button>
+            <button class="btn" id="stop-btn">🔴 Stop</button>
+            <button class="btn" id="fs-btn">⛶ Fullscreen</button>
+        </div>
+        
+        <div id="project-wrapper" style="width:100%; height:100%">
+            <canvas id="scaffolding-canvas"></canvas>
+        </div>
+    </div>
+
+    <script src="https://turbowarp.org"><\/script>
+    <script>
+        const base64Data = "${base64Sb3}";
+        const binaryString = atob(base64Data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+
+        const scaffolding = new Scaffolding.PackedRunner();
+        scaffolding.canvas = document.getElementById('scaffolding-canvas');
+        
+        async function initProject() {
+            const txt = document.getElementById('loading-text');
+            const fill = document.getElementById('bar-fill');
+            
+            try {
+                // Animated artificial progress tracker handles layout loading feel visually
+                let progress = 0;
+                const interval = setInterval(() => {
+                    if (progress < 85) {
+                        progress += Math.floor(Math.random() * 8) + 2;
+                        if (progress > 85) progress = 85;
+                        txt.innerText = "EXTRACTING GRAPHICS MEMORY: " + progress + "%";
+                        fill.style.width = progress + "%";
+                    }
+                }, 100);
+
+                await scaffolding.loadProject(bytes.buffer);
+                clearInterval(interval);
+                
+                // Jump cleanly into complete state validation structures
+                txt.innerText = "PROJECT DE-ZIPPED COMPLETE!";
+                fill.style.width = "100%";
+                
+                setTimeout(() => {
+                    document.getElementById('bar-wrapper').style.display = 'none';
+                    txt.style.display = 'none';
+                    document.getElementById('start-btn').style.display = 'block';
+                }, 400);
+
+                // Control action bindings setup
+                document.getElementById('flag-btn').addEventListener('click', () => scaffolding.vm.greenFlag());
+                document.getElementById('stop-btn').addEventListener('click', () => scaffolding.vm.stopAll());
+                
+                document.getElementById('start-btn').addEventListener('click', () => {
+                    document.getElementById('loading-screen').style.display = 'none';
+                    scaffolding.setup();
+                    scaffolding.start();
+                });
+
+            } catch (err) {
+                console.error("Runtime validation error:", err);
+                txt.innerText = "COMPILATION ERROR DETECTED.";
+                txt.style.color = "#ff3333";
+            }
+        }
+
+        document.getElementById('fs-btn').addEventListener('click', () => {
+            const container = document.getElementById('stage-container');
+            if (!document.fullscreenElement) {
+                container.requestFullscreen().catch(err => {
+                    console.error("Fullscreen fail:", err);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        window.addEventListener('load', initProject);
+    <\/script>
+</body>
+</html>`;
+
+        const blob = new Blob([htmlTemplate], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileNameClean + '_compiled.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        status.textContent = "SUCCESS: RE-ENGINEERED HTML GENERATED!";
+        status.style.color = "var(--terminal-green)";
+    };
+
+    reader.readAsArrayBuffer(file);
+});
+</script>
+</body>
+</html>
