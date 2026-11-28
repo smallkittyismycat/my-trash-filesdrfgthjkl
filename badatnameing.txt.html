@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Survive the Night</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #000; overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            user-select: none;
+        }
+        #gameCanvas {
+            display: block; width: 100vw; height: 100vh; background: #050505;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// --- GAME STATE ---
+let gameState = "MENU"; // MENU, OFFICE, CAMERAS, JUMPSCARE, GAMEOVER, WIN
+let time = 12; // Starts at 12 AM
+let timeTicks = 0;
+let energy = 100;
+let leftDoor = false;
+let rightDoor = false;
+let leftLight = false;
+let rightLight = false;
+let currentCam = "CAM1";
+let animatronicPos = "STAGE"; // STAGE, HALLWAY, DOOR, WINDOW
+let animatronicTimer = 0;
+let staticFrame = 0;
+
+// --- MOUSE & INTERACTION ---
+let mouseX = 0;
+let mouseY = 0;
+
+window.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+});
+
+window.addEventListener('click', (e) => {
+    const x = e.clientX;
+    const y = e.clientY;
+    const w = canvas.width;
+    const h = canvas.height;
+
+    if (gameState === "MENU") {
+        if (x > w/2 - 150 && x < w/2 + 150 && y > h/2 + 50 && y < h/2 + 110) {
+            initGame();
+        }
+        return;
+    }
+
+    if (gameState === "GAMEOVER" || gameState === "WIN") {
+        if (x > w/2 - 150 && x < w/2 + 150 && y > h/2 + 50 && y < h/2 + 110) {
+            gameState = "MENU";
+        }
+        return;
+    }
+
+    if (gameState === "OFFICE") {
+        // Left Door Control (Red Button)
+        if (x > 30 && x < 80 && y > h/2 - 60 && y < h/2 - 10) leftDoor = !leftDoor;
+        // Left Light Control (White Button)
+        if (x > 30 && x < 80 && y > h/2 + 10 && y < h/2 + 60) leftLight = !leftLight;
+        // Right Door Control
+        if (x > w - 80 && x < w - 30 && y > h/2 - 60 && y < h/2 - 10) rightDoor = !rightDoor;
+        // Right Light Control
+        if (x > w - 80 && x < w - 30 && y > h/2 + 10 && y < h/2 + 60) rightLight = !rightLight;
+        
+        // Monitor Toggle (Bottom Hover/Click)
+        if (y > h - 80) gameState = "CAMERAS";
+    } 
+    else if (gameState === "CAMERAS") {
+        // Monitor Close Toggle
+        if (y > h - 80) {
+            gameState = "OFFICE";
+            return;
+        }
+        // Camera Grid Selections
+        let gridX = w - 250;
+        let gridY = h - 250;
+        if (x > gridX && x < gridX + 100 && y > gridY && y < gridY + 60) currentCam = "CAM1";
+        if (x > gridX + 120 && x < gridX + 220 && y > gridY && y < gridY + 60) currentCam = "CAM2";
+        if (x > gridX && x < gridX + 100 && y > gridY + 80 && y < gridY + 140) currentCam = "CAM3";
+        if (x > gridX + 120 && x < gridX + 220 && y > gridY + 80 && y < gridY + 140) currentCam = "CAM4";
+    }
+});
+
+function initGame() {
+    time = 12;
+    timeTicks = 0;
+    energy = 100;
+    leftDoor = false; rightDoor = false;
+    leftLight = false; rightLight = false;
+    currentCam = "CAM1";
+    animatronicPos = "STAGE";
+    animatronicTimer = 0;
+    gameState = "OFFICE";
+}
+
+// --- RENDERING SUB-FUNCTIONS ---
+function drawCRTStatic(opacity) {
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    for (let i = 0; i < 40; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
+        ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, Math.random() * 4 + 1, Math.random() * 4 + 1);
+    }
+    ctx.restore();
+}
+
+function drawGlitchRobot(x, y, scale, seed) {
+    ctx.save();
+    ctx.fillStyle = "#8B0000"; // Deep Crimson Bear
+    // Head
+    ctx.fillRect(x - 40*scale, y - 90*scale, 80*scale, 70*scale);
+    // Snout
+    ctx.fillStyle = "#A52A2A";
+    ctx.fillRect(x - 25*scale, y - 50*scale, 50*scale, 25*scale);
+    // Glowing Eyes
+    ctx.fillStyle = (seed % 10 > 7) ? "#00ffff" : "#ff0000"; 
+    ctx.fillRect(x - 20*scale, y - 75*scale, 12*scale, 12*scale);
+    ctx.fillRect(x + 8*scale, y - 75*scale, 12*scale, 12*scale);
+    // Ears
+    ctx.fillStyle = "#8B0000";
+    ctx.fillRect(x - 45*scale, y - 110*scale, 20*scale, 20*scale);
+    ctx.fillRect(x + 25*scale, y - 110*scale, 20*scale, 20*scale);
+    // Top Hat
+    ctx.fillStyle = "#111";
+    ctx.fillRect(x - 20*scale, y - 125*scale, 40*scale, 35*scale);
+    ctx.fillRect(x - 30*scale, y - 100*scale, 60*scale, 10*scale);
+    // Jaw/Teeth
+    ctx.fillStyle = "#fff";
+    for(let i = 0; i < 5; i++) {
+        ctx.fillRect(x - 20*scale + (i*9)*scale, y - 24*scale, 4*scale, 6*scale);
+    }
+    ctx.restore();
+}
+
+// --- MAIN LOOP ---
+function updateAndRender() {
+    const w = canvas.width;
+    const h = canvas.height;
+    staticFrame++;
+
+    // --- GAME MECHANICS TIMERS ---
+    if (gameState === "OFFICE" || gameState === "CAMERAS") {
+        timeTicks++;
+        // Time Progression (1 minute real time approx = 1 hour game time)
+        if (timeTicks % 2000 === 0) {
+            if (time === 12) time = 1;
+            else time++;
+            if (time === 6) gameState = "WIN";
+        }
+
+        // Energy Usage
+        let drain = 0.01;
+        if (leftDoor) drain += 0.04;
+        if (rightDoor) drain += 0.04;
+        if (leftLight) drain += 0.02;
+        if (rightLight) drain += 0.02;
+        if (gameState === "CAMERAS") drain += 0.03;
+        energy = Math.max(0, energy - drain);
+
+        if (energy <= 0) {
+            leftDoor = false; rightDoor = false; leftLight = false; rightLight = false;
+            if(gameState === "CAMERAS") gameState = "OFFICE";
+            // Immediate hazard condition on power loss
+            if(Math.random() < 0.01) animatronicPos = "DOOR";
+        }
+
+        // AI Logic Movement
+        animatronicTimer++;
+        if (animatronicTimer > 400) {
+            animatronicTimer = 0;
+            if (animatronicPos === "STAGE") animatronicPos = "HALLWAY";
+            else if (animatronicPos === "HALLWAY") animatronicPos = (Math.random() > 0.5) ? "DOOR" : "WINDOW";
+            else if (animatronicPos === "WINDOW") animatronicPos = "HALLWAY"; // retreats
+            else if (animatronicPos === "DOOR") {
+                if (leftDoor) {
+                    animatronicPos = "STAGE"; // Blocked! Goes back.
+                } else {
+                    gameState = "JUMPSCARE";
+                    animatronicTimer = 0;
+                }
+            }
+        }
+    }
+
+    // --- RENDERING SCENES ---
+    ctx.clearRect(0, 0, w, h);
+
+    if (gameState === "MENU") {
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, w, h);
+        drawCRTStatic(0.12);
+
+        // Creepy Title
+        ctx.fillStyle = "#bbb";
+        ctx.font = "bold 48px 'Courier New'";
+        ctx.textAlign = "center";
+        ctx.fillText("FIVE NIGHTS", w/2, h/2 - 120);
+        ctx.fillStyle = "#8B0000";
+        ctx.fillText("AT CODERS", w/2, h/2 - 60);
+
+        // Animated Menu Character Preview
+        drawGlitchRobot(w/2, h/2 + 20, 0.8, staticFrame);
+
+        // Start Button Box
+        ctx.strokeStyle = "#555";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(w/2 - 150, h/2 + 50, 300, 60);
+        ctx.fillStyle = (mouseX > w/2 - 150 && mouseX < w/2 + 150 && mouseY > h/2 + 50 && mouseY < h/2 + 110) ? "#8B0000" : "#333";
+        ctx.fillRect(w/2 - 148, h/2 + 52, 296, 56);
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "24px 'Courier New'";
+        ctx.fillText("START NIGHT", w/2, h/2 + 88);
+    }
+
+    else if (gameState === "OFFICE") {
+        // Office Base Background (Panning Effect via Mouse Position)
+        let pan = (mouseX / w) * 60 - 30;
+        ctx.fillStyle = "#15151c";
+        ctx.fillRect(-40 + pan, 0, w + 80, h);
+
+        // Back Wall Window & Door Arches
+        ctx.fillStyle = "#09090b";
+        ctx.fillRect(100 + pan, 100, w/4, h - 200); // Left Door frame
+        ctx.fillRect(w - w/4 - 100 + pan, 100, w/4, h - 200); // Right Door frame
+
+        // Left Light mechanics
+        if (leftLight) {
+            ctx.fillStyle = "rgba(255, 255, 230, 0.15)";
+            ctx.fillRect(100 + pan, 100, w/4, h - 200);
+            if (animatronicPos === "DOOR") {
+                drawGlitchRobot(220 + pan, h/2 + 50, 1.2, staticFrame);
+            }
+        }
+        // Right Light mechanics
+        if (rightLight) {
+            ctx.fillStyle = "rgba(255, 255, 230, 0.15)";
+            ctx.fillRect(w - w/4 - 100 + pan, 100, w/4, h - 200);
+            if (animatronicPos === "WINDOW") {
+                drawGlitchRobot(w - 220 + pan, h/2 + 50, 1.2, staticFrame);
+            }
+        }
+
+        // Physical Animated Doors
+        if (leftDoor) {
+            ctx.fillStyle = "#222";
+            ctx.fillRect(100 + pan, 100, w/4, h - 200);
+            ctx.fillStyle = "#111";
+            ctx.fillRect(110 + pan, 110, w/4 - 20, h - 220);
+        }
+        if (rightDoor) {
+            ctx.fillStyle = "#222";
+            ctx.fillRect(w - w/4 - 100 + pan, 100, w/4, h - 200);
+            ctx.fillStyle = "#111";
+            ctx.fillRect(w - w/4 - 90 + pan, 110, w/4 - 20, h - 220);
+        }
+
+        // UI Dashboard Buttons (Left Side Control Panels)
+        ctx.fillStyle = leftDoor ? "#ff0000" : "#550000"; // Door Red
+        ctx.fillRect(30, h/2 - 60, 50, 50);
+        ctx.fillStyle = leftLight ? "#ffffff" : "#aaaaaa"; // Light White
+        ctx.fillRect(30, h/2 + 10, 50, 50);
+
+        // UI Dashboard Buttons (Right Side Control Panels)
+        ctx.fillStyle = rightDoor ? "#ff0000" : "#550000";
+        ctx.fillRect(w - 80, h/2 - 60, 50, 50);
+        ctx.fillStyle = rightLight ? "#ffffff" : "#aaaaaa";
+        ctx.fillRect(w - 80, h/2 + 10, 50, 50);
+// Desk and UI overlay elements
+ctx.fillStyle = "#0c0c0e";
+ctx.fillRect(0, h - 140, w, 140);
+// HUD Text Metrics
+ctx.fillStyle = "#fff";
+ctx.font = "24px 'Courier New'";
+ctx.textAlign = "left";
+ctx.fillText(TIME: ${time} AM, 30, 40);
+ctx.fillText(POWER: ${Math.floor(energy)}%, 30, 80);
+// Bottom Monitor Trigger Hot-Bar
+ctx.fillStyle = (mouseY > h - 80) ? "rgba(0, 255, 0, 0.3)" : "rgba(100, 100, 100, 0.2)";
+ctx.fillRect(w/2 - 200, h - 50, 400, 40);
+ctx.fillStyle = "#fff";
+ctx.textAlign = "center";
+ctx.font = "16px 'Courier New'";
+ctx.fillText("▲ OPEN CAMERA MONITOR ▲", w/2, h - 25);
+}
+else if (gameState === "CAMERAS") {
+// Camera Viewport Base Background
+ctx.fillStyle = "#020202";
+ctx.fillRect(0, 0, w, h);
+// Render current camera feed properties
+ctx.fillStyle = "#111";
+ctx.fillRect(50, 50, w - 350, h - 180);
+// Camera Feed Scene Drawing Matrix
+if (currentCam === "CAM1") {
+ctx.fillStyle = "#1c1c1c"; // Stage backdrop
+ctx.fillRect(100, 100, w - 450, h - 280);
+if (animatronicPos === "STAGE") {
+drawGlitchRobot(w/2 - 150, h/2, 2.0, staticFrame);
+}
+} else if (currentCam === "CAM2") {
+// Main dark hallway viewport layout
+ctx.fillStyle = "#0a0a0c";
+ctx.fillRect(100, 100, w - 450, h - 280);
+if (animatronicPos === "HALLWAY") {
+drawGlitchRobot(w/2 - 150, h/2 + 40, 1.8, staticFrame);
+}
+}
+drawCRTStatic(0.25); // Heavy surveillance monitor overlay lines
+// Camera Layout Mapping Interface Container
+let gridX = w - 250;
+let gridY = h - 250;
+ctx.fillStyle = "rgba(0,0,0,0.6)";
+ctx.fillRect(gridX - 10, gridY - 10, 240, 240);
+ctx.strokeStyle = "#fff";
+ctx.strokeRect(gridX - 10, gridY - 10, 240, 240);
+// Sub-Camera Interface Buttons Helper
+function drawCamBtn(id, label, rx, ry) {
+ctx.fillStyle = (currentCam === id) ? "#00ff00" : "#222";
+ctx.fillRect(rx, ry, 100, 60);
+ctx.strokeStyle = "#fff";
+ctx.strokeRect(rx, ry, 100, 60);
+ctx.fillStyle = (currentCam === id) ? "#000" : "#fff";
+ctx.font = "16px 'Courier New'";
+ctx.textAlign = "center";
+ctx.fillText(label, rx + 50, ry + 35);
+}
+drawCamBtn("CAM1", "STAGE", gridX, gridY);
+drawCamBtn("CAM2", "HALL", gridX + 120, gridY);
+drawCamBtn("CAM3", "CLOSET", gridX, gridY + 80);
+drawCamBtn("CAM4", "CORNER", gridX + 120, gridY + 80);
+// HUD Monitor Interface Labels
+ctx.fillStyle = "#00ff00";
+ctx.font = "bold 28px 'Courier New'";
+ctx.textAlign = "left";
+ctx.fillText(FEED: ${currentCam}, 80, 100);
+ctx.fillText(TIME: ${time} AM, 80, 140);
+// Monitor Close Active Hover Bar
+ctx.fillStyle = (mouseY > h - 80) ? "rgba(255, 0, 0, 0.3)" : "rgba(100, 100, 100, 0.2)";
+ctx.fillRect(w/2 - 200, h - 50, 400, 40);
+ctx.fillStyle = "#fff";
+ctx.textAlign = "center";
+ctx.font = "16px 'Courier New'";
+ctx.fillText("▼ CLOSE MONITOR ▼", w/2, h - 25);
+}
+else if (gameState === "JUMPSCARE") {
+animatronicTimer++;
+// Shake screen layout randomly
+let shakeX = (Math.random() * 40) - 20;
+let shakeY = (Math.random() * 40) - 20;
+ctx.fillStyle = "#000";
+ctx.fillRect(0, 0, w, h);
+// Massive, scaling full-screen glitch monster tracking the player coordinates
+drawGlitchRobot(w/2 + shakeX, h/2 + 100 + shakeY, 4.5 + (animatronicTimer * 0.05), staticFrame);
+drawCRTStatic(0.4);
+if (animatronicTimer > 120) {
+gameState = "GAMEOVER";
+}
+}
+else if (gameState === "GAMEOVER") {
+ctx.fillStyle = "#000";
+ctx.fillRect(0, 0, w, h);
+ctx.fillStyle = "#ff0000";
+ctx.font = "bold 56px 'Courier New'";
+ctx.textAlign = "center";
+ctx.fillText("IT'S ME.", w/2, h/2 - 50);
+ctx.strokeStyle = "#555";
+ctx.strokeRect(w/2 - 150, h/2 + 50, 300, 60);
+ctx.fillStyle = "#222";
+ctx.fillRect(w/2 - 148, h/2 + 52, 296, 56);
+ctx.fillStyle = "#fff";
+ctx.font = "20px 'Courier New'";
+ctx.fillText("RETURN TO MENU", w/2, h/2 + 88);
+}
+else if (gameState === "WIN") {
+ctx.fillStyle = "#050a05";
+ctx.fillRect(0, 0, w, h);
+ctx.fillStyle = "#00ff00";
+ctx.font = "bold 64px 'Courier New'";
+ctx.textAlign = "center";
+ctx.fillText("6 AM", w/2, h/2 - 50);
+ctx.font = "24px 'Courier New'";
+ctx.fillText("SUCCESSFUL NIGHT CONTINGENCY COMPLETED", w/2, h/2 + 10);
+ctx.strokeStyle = "#555";
+ctx.strokeRect(w/2 - 150, h/2 + 80, 300, 60);
+ctx.fillStyle = "#222";
+ctx.fillRect(w/2 - 148, h/2 + 82, 296, 56);
+ctx.fillStyle = "#fff";
+ctx.fillText("PLAY AGAIN", w/2, h/2 + 118);
+}
+requestAnimationFrame(updateAndRender);
+}
+// Fire up the animation cycle pipeline
+requestAnimationFrame(updateAndRender);        
